@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Công cụ rút gọn đường link</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--ink:#1d2433;--muted:#5d6678;--line:#dde2ea;--pri:#b3261e;--pri2:#8f1d17;--ok:#1b7a3d;--warn:#9a6200;--err:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:15px}
+  header{background:var(--pri);color:#fff;padding:18px 20px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:4px 0 0;font-size:13px;opacity:.9}
+  main{max-width:900px;margin:0 auto;padding:18px 14px 40px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin-bottom:16px}
+  .card h2{margin:0 0 12px;font-size:16px}
+  label{display:block;font-weight:600;margin:12px 0 6px}
+  .hint{font-size:12.5px;color:var(--muted);margin-top:5px}
+  .hint.bad{color:var(--err)} .hint.good{color:var(--ok)}
+  input[type=text],input[type=url],input[type=search],input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font-size:15px}
+  input:focus{outline:2px solid #e8a39e;border-color:var(--pri)}
+  .alias{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+  .alias span{background:#eef1f5;padding:10px 12px;color:var(--muted);white-space:nowrap}
+  .alias input{border:0;border-radius:0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+  button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 14px;border-radius:8px;font-size:14px;cursor:pointer}
+  button:hover{background:#f2f4f7}
+  button.pri{background:var(--pri);border-color:var(--pri);color:#fff;font-weight:600}
+  button.pri:hover{background:var(--pri2)}
+  button:disabled{opacity:.6;cursor:wait}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .chips button{padding:4px 10px;font-size:12.5px;border-radius:14px}
+  .check{display:flex;gap:6px;align-items:center;font-weight:400;margin:0;font-size:14px}
+  .msg{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:14px;display:none}
+  .msg.ok{display:block;background:#e7f5ec;color:var(--ok)}
+  .msg.err{display:block;background:#fdecea;color:var(--err)}
+  .msg.warn{display:block;background:#fff4e0;color:var(--warn)}
+  .msg a{color:inherit;font-weight:700}
+  #result,#manual{display:none}
+  .short{font-size:20px;font-weight:700;word-break:break-all;color:var(--pri)}
+  .orig{font-size:12.5px;color:var(--muted);word-break:break-all;margin-top:6px}
+  .resgrid{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+  .resgrid>div:first-child{flex:1;min-width:240px}
+  #qr{background:#fff;padding:8px;border:1px solid var(--line);border-radius:8px;width:fit-content}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+  th{background:#f7f8fa;font-weight:600}
+  td.l{word-break:break-all}
+  td a{color:var(--pri);font-weight:600;text-decoration:none}
+  .small{font-size:12px;color:var(--muted)}
+  .act button{padding:4px 8px;font-size:12px;margin:0 2px 4px 0}
+  .empty{color:var(--muted);text-align:center;padding:16px}
+  ul.note,ol.note{margin:6px 0 0;padding-left:20px;color:var(--muted);font-size:13.5px;line-height:1.6}
+  .keystate{font-size:13px;padding:3px 10px;border-radius:12px;background:#fdecea;color:var(--err)}
+  .keystate.on{background:#e7f5ec;color:var(--ok)}
+  details summary{cursor:pointer;font-weight:600}
+  @media(max-width:600px){.hide-m{display:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Công cụ rút gọn đường link</h1>
+  <p>Tạo link ngắn x.gd, tự đặt tên đuôi, chuyển thẳng đến link gốc</p>
+</header>
+<main>
+
+<section class="card" id="cardKey">
+  <h2>Khoá API x.gd <span class="keystate" id="keyState">Chưa có khoá</span></h2>
+  <details id="keyBox">
+    <summary>Nhập hoặc thay khoá API</summary>
+    <ol class="note">
+      <li>Mở trang <a href="https://x.gd/vi/developer" target="_blank" rel="noopener">x.gd/vi/developer</a>, nhập email cơ quan và gửi.</li>
+      <li>Mở email của x.gd, bấm vào đường link cấp khoá (phải làm trong vòng 24 giờ).</li>
+      <li>Sao chép khoá (32 ký tự gồm chữ a-f và số) dán vào ô dưới, bấm Lưu khoá. Chỉ làm một lần trên mỗi máy.</li>
+    </ol>
+    <label for="apiKey">Khoá API</label>
+    <input type="password" id="apiKey" placeholder="Dán khoá API 32 ký tự" autocomplete="off" maxlength="40">
+    <div class="row">
+      <button class="pri" id="btnSaveKey">Lưu khoá</button>
+      <button id="btnShowKey">Hiện/ẩn</button>
+      <button id="btnDelKey">Xoá khoá</button>
+    </div>
+    <div class="hint">Khoá chỉ lưu trong trình duyệt của máy này, không gửi đi đâu ngoài x.gd. Không chia sẻ khoá cho người ngoài.</div>
+    <div class="msg" id="keyMsg"></div>
+  </details>
+</section>
+
+<section class="card">
+  <h2>Tạo link rút gọn</h2>
+
+  <label for="longUrl">Link gốc (dài)</label>
+  <input type="url" id="longUrl" placeholder="Dán link Google Sheets, Google Sites, Apps Script... vào đây" autocomplete="off">
+  <div class="hint" id="urlType"></div>
+
+  <label for="alias">Tên đuôi của link (tự đặt)</label>
+  <div class="alias"><span>https://x.gd/</span><input type="text" id="alias" placeholder="vd: hoithao_2611" maxlength="15" autocomplete="off"></div>
+  <div class="hint" id="aliasHint">Từ 6 đến 15 ký tự; chữ không dấu, số và dấu gạch dưới (_). Có thể gõ tiếng Việt có dấu, công cụ tự chuyển. Để trống nếu muốn hệ thống tự đặt.</div>
+  <div class="chips" id="suggest"></div>
+
+  <div class="row">
+    <label class="check"><input type="checkbox" id="optStats" checked> Thống kê lượt truy cập</label>
+  </div>
+  <div class="row">
+    <button class="pri" id="btnCreate">Tạo link rút gọn</button>
+    <button id="btnClear">Xoá nhập</button>
+  </div>
+  <div class="msg" id="msg"></div>
+
+  <div id="manual">
+    <label for="manualShort">Dán link ngắn vừa tạo trên x.gd để lưu vào danh sách</label>
+    <div class="row" style="margin-top:0">
+      <input type="text" id="manualShort" placeholder="https://x.gd/..." style="flex:1;min-width:200px">
+      <button class="pri" id="btnManualSave">Lưu</button>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="result">
+  <h2>Kết quả</h2>
+  <div class="resgrid">
+    <div>
+      <div class="short" id="resShort"></div>
+      <div class="orig" id="resOrig"></div>
+      <div class="row">
+        <button class="pri" id="btnCopy">Sao chép link</button>
+        <button id="btnOpen">Mở thử</button>
+        <button id="btnQr">Tải mã QR (PNG)</button>
+      </div>
+    </div>
+    <div id="qr"></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Danh sách link đã tạo</h2>
+  <div class="row" style="margin-top:0">
+    <input type="search" id="search" placeholder="Tìm theo tên, link ngắn, link gốc, ghi chú..." style="flex:1;min-width:200px">
+    <button id="btnExport">Xuất CSV</button>
+  </div>
+  <div style="overflow-x:auto;margin-top:10px">
+    <table>
+      <thead><tr><th>Link ngắn</th><th class="hide-m">Link gốc</th><th>Ghi chú</th><th class="hide-m">Ngày tạo</th><th></th></tr></thead>
+      <tbody id="hist"></tbody>
+    </table>
+  </div>
+  <div class="small" style="margin-top:8px">Danh sách lưu trong trình duyệt của máy này (gồm cả các link is.gd tạo trước đây). Xoá khỏi danh sách không làm mất link ngắn đã tạo.</div>
+</section>
+
+<section class="card">
+  <h2>Lưu ý khi sử dụng</h2>
+  <ul class="note">
+    <li>Tên đuôi phân biệt chữ hoa, chữ thường: x.gd/HoiThao và x.gd/hoithao là hai link khác nhau. Nên dùng toàn chữ thường để dễ đọc, dễ gõ.</li>
+    <li>Công cụ này không sửa được đích đến sau khi tạo. Nếu link gốc thay đổi, tạo link ngắn mới với tên khác.</li>
+    <li>Với Apps Script, nên dùng URL triển khai cố định (đuôi <b>/exec</b>), không dùng URL thử nghiệm (đuôi /dev).</li>
+    <li>Link ngắn không thay đổi quyền truy cập: người nhận vẫn phải có quyền xem tài liệu Google như khi dùng link gốc.</li>
+    <li>Ai biết tên đều mở được link ngắn. Không rút gọn link tài liệu mật, tài liệu nội bộ chưa được phép công bố.</li>
+    <li>Màn hình "Cảnh báo truy cập" khi bấm link trong Zalo là của ứng dụng Zalo, không dịch vụ rút gọn nào tắt được.</li>
+  </ul>
+</section>
+</main>
+
+<script>
+(function(){
+  var KEY = 'rutgonlink_history_v1';      // giữ nguyên để không mất danh sách cũ
+  var KEY_API = 'rutgonlink_xgd_apikey';
+  var API = 'https://xgd.io/V1/shorten';
+  var $ = function(id){ return document.getElementById(id); };
+  var current = null, pendingLong = null;
+
+  function store(k,v){ try{ if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch(e){} }
+  function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function loadHist(){ try{ return JSON.parse(read(KEY)) || []; }catch(e){ return []; } }
+  function saveHist(h){ store(KEY, JSON.stringify(h)); }
+
+  function showMsg(id, type, html){ var m=$(id); m.className='msg '+type; m.innerHTML=html; }
+  function hideMsg(id){ $(id).className='msg'; $(id).innerHTML=''; }
+  function esc(s){ return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+  /* ---------- Khoá API ---------- */
+  function getKey(){ return (read(KEY_API)||'').trim(); }
+  function renderKeyState(){
+    var k=getKey(), s=$('keyState');
+    if(k){ s.textContent='Đã có khoá (...'+k.slice(-4)+')'; s.className='keystate on'; $('keyBox').open=false; }
+    else { s.textContent='Chưa có khoá'; s.className='keystate'; $('keyBox').open=true; }
+  }
+  $('btnSaveKey').onclick=function(){
+    var k=$('apiKey').value.trim().toLowerCase();
+    if(!/^[0-9a-f]{32}$/.test(k)){ showMsg('keyMsg','err','Khoá không đúng định dạng: phải gồm đúng 32 ký tự, chỉ có số 0-9 và chữ a-f.'); return; }
+    store(KEY_API,k); $('apiKey').value=''; showMsg('keyMsg','ok','Đã lưu khoá.'); renderKeyState();
+  };
+  $('btnShowKey').onclick=function(){
+    var i=$('apiKey'); if(!i.value && getKey()) i.value=getKey();
+    i.type = i.type==='password' ? 'text' : 'password';
+  };
+  $('btnDelKey').onclick=function(){ store(KEY_API,null); $('apiKey').value=''; showMsg('keyMsg','warn','Đã xoá khoá khỏi máy này.'); renderKeyState(); };
+
+  /* ---------- Tên đuôi ---------- */
+  function slugify(s){
+    return s.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D')
+      .replace(/[^A-Za-z0-9_]+/g,'_').replace(/_+/g,'_').replace(/^_+|_+$/g,'').slice(0,15);
+  }
+  function aliasOk(a){ return /^[0-9A-Za-z_]{6,15}$/.test(a); }
+  function checkAlias(){
+    var a=$('alias').value.trim(), h=$('aliasHint');
+    if(!a){ h.className='hint'; h.textContent='Từ 6 đến 15 ký tự; chữ không dấu, số và dấu gạch dưới (_). Có thể gõ tiếng Việt có dấu, công cụ tự chuyển. Để trống nếu muốn hệ thống tự đặt.'; return; }
+    if(aliasOk(a)){ h.className='hint good'; h.textContent='Hợp lệ ('+a.length+'/15 ký tự). Link sẽ là: https://x.gd/'+a; }
+    else if(a.length<6){ h.className='hint bad'; h.textContent='Còn thiếu: cần tối thiểu 6 ký tự (hiện có '+a.length+').'; }
+    else { h.className='hint bad'; h.textContent='Có ký tự không hợp lệ. Bấm ra ngoài ô để công cụ tự chuyển thành: '+slugify(a); }
+  }
+  $('alias').addEventListener('input',function(){ dupAck=null; checkAlias(); });
+  $('alias').addEventListener('blur',function(){
+    var a=$('alias').value.trim(); if(a && !aliasOk(a)){ var f=slugify(a); if(f) $('alias').value=f; } checkAlias();
+  });
+
+  function detectType(u){
+    if(/docs\.google\.com\/spreadsheets/.test(u)) return ['Google Sheets','sheet'];
+    if(/docs\.google\.com\/document/.test(u)) return ['Google Docs','doc'];
+    if(/docs\.google\.com\/presentation/.test(u)) return ['Google Slides','slide'];
+    if(/docs\.google\.com\/forms|forms\.gle/.test(u)) return ['Google Forms','form'];
+    if(/script\.google\.com\/macros\/s\/.+\/dev/.test(u)) return ['Apps Script (bản thử nghiệm /dev)','app'];
+    if(/script\.google\.com/.test(u)) return ['Google Apps Script','app'];
+    if(/sites\.google\.com/.test(u)) return ['Google Sites','site'];
+    if(/drive\.google\.com/.test(u)) return ['Google Drive','drive'];
+    return null;
+  }
+  function validUrl(u){ try{ var x=new URL(u); return x.protocol==='http:'||x.protocol==='https:'; }catch(e){ return false; } }
+
+  function renderSuggest(){
+    var u=$('longUrl').value.trim(), box=$('suggest'); box.innerHTML='';
+    var t=u?detectType(u):null, info=$('urlType');
+    info.textContent = t ? 'Loại link: '+t[0]+'.'+(/\/dev/.test(t[0])?' Lưu ý: URL /dev chỉ chủ sở hữu mở được, nên dùng URL /exec.':'') : '';
+    if(!u) return;
+    var pre=t?t[1]:'link', d=new Date();
+    var dm=String(d.getDate()).padStart(2,'0')+String(d.getMonth()+1).padStart(2,'0');
+    var ym=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,'0');
+    ['btgtu_'+pre, pre+'_'+dm, 'tg_'+pre+'_'+ym].forEach(function(s){
+      s=s.slice(0,15); if(!aliasOk(s)) return;
+      var b=document.createElement('button'); b.type='button'; b.textContent=s;
+      b.onclick=function(){ $('alias').value=s; checkAlias(); $('alias').focus(); };
+      box.appendChild(b);
+    });
+  }
+
+  /* ---------- Gọi API x.gd ---------- */
+  function buildApiUrl(longUrl, alias, key){
+    var q='?url='+encodeURIComponent(longUrl)+'&key='+encodeURIComponent(key);
+    if(alias) q+='&shortid='+encodeURIComponent(alias);
+    q+='&analytics='+($('optStats').checked?'true':'false')+'&filterbots=true';
+    return API+q;
+  }
+  function translateErr(st, m){
+    m=esc(m||'');
+    if(st==401) return 'Khoá API không hợp lệ. Kiểm tra lại khoá ở mục "Khoá API x.gd".';
+    if(st==409) return 'Không tạo được link với tên đuôi này, thường do tên đã có người dùng. Hãy chọn tên khác (thêm ngày, tháng hoặc ký hiệu đơn vị).'+(m?' <span class="small">('+m+')</span>':'');
+    if(st==429) return 'Đã tạo quá nhiều link trong thời gian ngắn. Chờ một lúc rồi thử lại.';
+    if(st==403) return 'x.gd đang tạm khoá quyền sử dụng của khoá này.'+(m?' ('+m+')':'');
+    if(st==400) return 'Yêu cầu không hợp lệ: '+m;
+    return 'Dịch vụ x.gd đang lỗi hoặc bảo trì, thử lại sau.'+(m?' ('+m+')':'');
+  }
+
+  function create(){
+    hideMsg('msg'); $('manual').style.display='none';
+    var key=getKey();
+    if(!key){ showMsg('msg','err','Chưa có khoá API. Nhập khoá ở mục "Khoá API x.gd" phía trên.'); $('keyBox').open=true; return; }
+    var u=$('longUrl').value.trim(), a=$('alias').value.trim();
+    if(!u){ showMsg('msg','err','Chưa nhập link gốc.'); return; }
+    if(!/^https?:\/\//i.test(u)) u='https://'+u;
+    if(!validUrl(u)){ showMsg('msg','err','Link gốc không đúng định dạng.'); return; }
+    if(a && !aliasOk(a)){ var f=slugify(a); showMsg('msg','err','Tên đuôi phải từ 6 đến 15 ký tự, chỉ gồm chữ không dấu, số, dấu gạch dưới.'+(aliasOk(f)?' Gợi ý: <b>'+esc(f)+'</b>':'')); return; }
+    var dup=loadHist().find(function(x){ return x.long===u; });
+    if(dup && !confirmInline(dup)) return;
+
+    var apiUrl=buildApiUrl(u,a,key), btn=$('btnCreate');
+    btn.disabled=true; btn.textContent='Đang tạo...';
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer=setTimeout(function(){ if(ctl) ctl.abort(); },15000);
+    fetch(apiUrl,{method:'GET',signal:ctl?ctl.signal:undefined})
+      .then(function(r){ return r.json().catch(function(){ return {status:r.status,message:''}; }); })
+      .then(function(d){
+        if(d && Number(d.status)===200 && d.shorturl){ addItem(d.shorturl,u); showMsg('msg','ok','Đã tạo link rút gọn thành công.'); }
+        else showMsg('msg','err',translateErr(d&&d.status,d&&d.message));
+      })
+      .catch(function(){
+        // Trình duyệt chặn đọc kết quả hoặc mất mạng: chuyển sang cách thủ công
+        pendingLong=u;
+        showMsg('msg','warn','Không nhận được kết quả trực tiếp từ x.gd (mất mạng, mạng cơ quan chặn, hoặc trình duyệt chặn). Làm cách thủ công: <a href="'+esc(apiUrl)+'" target="_blank" rel="noopener">bấm vào đây</a> để x.gd tạo link, trang mở ra sẽ có dòng "shorturl"; sao chép link đó dán vào ô bên dưới rồi bấm Lưu.');
+        $('manual').style.display='block'; $('manualShort').value=''; $('manualShort').focus();
+      })
+      .finally(function(){ clearTimeout(timer); btn.disabled=false; btn.textContent='Tạo link rút gọn'; });
+  }
+
+  function addItem(shortUrl, longUrl){
+    var item={short:shortUrl, long:longUrl, alias:shortUrl.split('/').pop(), note:'', created:new Date().toISOString()};
+    var h=loadHist(); h.unshift(item); saveHist(h); showResult(item); renderHist();
+  }
+
+  $('btnManualSave').onclick=function(){
+    var s=$('manualShort').value.trim();
+    var m=s.match(/https:\/\/x\.gd\/[0-9A-Za-z_]+/);
+    if(!m){ showMsg('msg','err','Link ngắn phải có dạng https://x.gd/ten_duoi.'); return; }
+    addItem(m[0], pendingLong || $('longUrl').value.trim());
+    $('manual').style.display='none'; showMsg('msg','ok','Đã lưu link vào danh sách.');
+  };
+
+  var dupAck=null;
+  function confirmInline(dup){
+    if(dupAck===dup.long){ dupAck=null; return true; }
+    dupAck=dup.long;
+    showMsg('msg','warn','Link gốc này đã được rút gọn trước đó: <b>'+esc(dup.short)+'</b>. Bấm "Tạo link rút gọn" lần nữa nếu vẫn muốn tạo thêm tên mới.');
+    return false;
+  }
+
+  /* ---------- Kết quả, QR ---------- */
+  function showResult(item){
+    current=item;
+    $('result').style.display='block';
+    $('resShort').textContent=item.short;
+    $('resOrig').textContent='Đích đến: '+item.long;
+    var q=$('qr'); q.innerHTML='';
+    if(window.QRCode){ new QRCode(q,{text:item.short,width:160,height:160,correctLevel:QRCode.CorrectLevel.M}); }
+    else q.innerHTML='<span class="small">Không tải được thư viện QR</span>';
+    $('result').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+  function copyText(t, btn){
+    var done=function(){ if(btn){ var o=btn.textContent; btn.textContent='Đã sao chép'; setTimeout(function(){btn.textContent=o;},1500);} };
+    if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(t).then(done).catch(function(){ fallbackCopy(t); done(); }); }
+    else { fallbackCopy(t); done(); }
+  }
+  function fallbackCopy(t){ var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); }catch(e){} document.body.removeChild(ta); }
+  function downloadQr(){
+    if(!current) return;
+    var c=$('qr').querySelector('canvas'), img=$('qr').querySelector('img');
+    var src=c?c.toDataURL('image/png'):(img?img.src:null); if(!src) return;
+    var im=new Image(); im.onload=function(){
+      var pad=24, w=im.width+pad*2, hgt=im.height+pad*2+28;
+      var cv=document.createElement('canvas'); cv.width=w; cv.height=hgt;
+      var x=cv.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,w,hgt);
+      x.drawImage(im,pad,pad); x.fillStyle='#000'; x.font='bold 13px Arial'; x.textAlign='center';
+      x.fillText(current.short.replace('https://',''), w/2, im.height+pad+20);
+      var a=document.createElement('a'); a.href=cv.toDataURL('image/png'); a.download='QR_'+current.alias+'.png';
+      document.body.appendChild(a); a.click(); a.remove();
+    }; im.src=src;
+  }
+
+  /* ---------- Danh sách ---------- */
+  function fmtDate(iso){ var d=new Date(iso); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear(); }
+  function renderHist(){
+    var kw=$('search').value.trim().toLowerCase(), h=loadHist(), tb=$('hist');
+    var rows=h.map(function(x,i){return {x:x,i:i};}).filter(function(o){
+      return !kw || (o.x.short+' '+o.x.long+' '+(o.x.note||'')).toLowerCase().indexOf(kw)>-1;
+    });
+    if(!rows.length){ tb.innerHTML='<tr><td colspan="5" class="empty">'+(h.length?'Không có kết quả phù hợp.':'Chưa có link nào.')+'</td></tr>'; return; }
+    tb.innerHTML=rows.map(function(o){
+      var x=o.x;
+      return '<tr><td class="l"><a href="'+esc(x.short)+'" target="_blank" rel="noopener">'+esc(x.short.replace('https://',''))+'</a></td>'+
+        '<td class="l hide-m small">'+esc(x.long.length>90?x.long.slice(0,90)+'...':x.long)+'</td>'+
+        '<td class="small">'+esc(x.note||'')+'</td>'+
+        '<td class="hide-m small">'+fmtDate(x.created)+'</td>'+
+        '<td class="act"><button data-a="copy" data-i="'+o.i+'">Chép</button><button data-a="qr" data-i="'+o.i+'">QR</button><button data-a="note" data-i="'+o.i+'">Ghi chú</button><button data-a="del" data-i="'+o.i+'">Xoá</button></td></tr>';
+    }).join('');
+  }
+  $('hist').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    var h=loadHist(), i=+b.dataset.i, x=h[i]; if(!x) return;
+    var a=b.dataset.a;
+    if(a==='copy') copyText(x.short,b);
+    if(a==='qr') showResult(x);
+    if(a==='note'){
+      var td=b.closest('tr').children[2];
+      td.innerHTML='<input type="text" value="'+esc(x.note||'')+'" style="padding:5px;font-size:13px">';
+      var inp=td.querySelector('input'); inp.focus();
+      var save=function(){ var hh=loadHist(); if(hh[i]){ hh[i].note=inp.value.trim(); saveHist(hh);} renderHist(); };
+      inp.addEventListener('blur',save); inp.addEventListener('keydown',function(ev){ if(ev.key==='Enter') inp.blur(); });
+    }
+    if(a==='del'){
+      if(b.dataset.c!=='1'){ b.dataset.c='1'; b.textContent='Chắc chắn?'; setTimeout(function(){ if(b.isConnected){b.dataset.c='';b.textContent='Xoá';} },3000); return; }
+      h.splice(i,1); saveHist(h); renderHist();
+    }
+  });
+  function exportCsv(){
+    var h=loadHist(); if(!h.length) return;
+    var q=function(s){ return '"'+String(s||'').replace(/"/g,'""')+'"'; };
+    var lines=['Link ngắn,Link gốc,Ghi chú,Ngày tạo'].concat(h.map(function(x){ return [q(x.short),q(x.long),q(x.note),q(fmtDate(x.created))].join(','); }));
+    var blob=new Blob(['﻿'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'});
+    var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='danh_sach_link_rut_gon.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  $('longUrl').addEventListener('input',function(){ dupAck=null; renderSuggest(); });
+  $('alias').addEventListener('keydown',function(e){ if(e.key==='Enter') create(); });
+  $('btnCreate').onclick=create;
+  $('btnClear').onclick=function(){ $('longUrl').value=''; $('alias').value=''; hideMsg('msg'); $('manual').style.display='none'; renderSuggest(); checkAlias(); $('longUrl').focus(); };
+  $('btnCopy').onclick=function(){ if(current) copyText(current.short,this); };
+  $('btnOpen').onclick=function(){ if(current) window.open(current.short,'_blank','noopener'); };
+  $('btnQr').onclick=downloadQr;
+  $('search').addEventListener('input',renderHist);
+  $('btnExport').onclick=exportCsv;
+  renderKeyState(); renderHist();
+})();
+</script>
+</body>
+</html>
